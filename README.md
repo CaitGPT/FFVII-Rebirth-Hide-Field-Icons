@@ -47,6 +47,8 @@ minigame.
 
 ## Install
 
+Video, 59 seconds: [how to install it](https://www.youtube.com/shorts/m9UaqMiYCWw).
+
 Needs [RE-UE4SS FF7R](https://www.nexusmods.com/finalfantasy7rebirth/mods/267) and, on game version 1.005, our
 [UE4SS fix](https://www.nexusmods.com/finalfantasy7rebirth/mods/2521).
 
