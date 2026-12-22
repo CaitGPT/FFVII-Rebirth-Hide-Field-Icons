@@ -1,0 +1,4 @@
+build/
+tools/build-config.local.json
+__pycache__/
+*.log

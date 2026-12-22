@@ -1,0 +1,14 @@
+{
+  "schema": 2,
+  "id": "caitgpt.hideFieldIcons",
+  "name": "Hide Field Icons",
+  "description": "Hides the field action icons until you ask for them. Changes take effect within two seconds.",
+  "version": "1.0.0",
+  "author": "CaitGPT",
+  "icon": "utility",
+  "config": { "file": "HideFieldIcons.ini", "section": "Toggle" },
+  "settings": [
+    { "id": "keyboardKey", "key": "KeyboardKey", "label": "Keyboard Key", "help": "Shows and hides the icons. The game leaves these five keys free by default.", "choices": ["O", "M", "N", "P", "U", "Off"], "default": "O", "apply": "live" },
+    { "id": "controllerButton", "key": "ControllerButton", "label": "Controller Button", "help": "Shows and hides the icons. Hold: keep it pressed for half a second.", "choices": ["D-pad Right", "Hold D-pad Right", "Off"], "default": "D-pad Right", "apply": "live" }
+  ]
+}
