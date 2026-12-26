@@ -3,7 +3,7 @@
   "id": "caitgpt.hideFieldIcons",
   "name": "Hide Field Icons",
   "description": "Hides the field action icons until you ask for them. Changes take effect within two seconds.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "CaitGPT",
   "icon": "utility",
   "config": { "file": "HideFieldIcons.ini", "section": "Toggle" },

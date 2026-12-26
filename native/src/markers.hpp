@@ -81,16 +81,17 @@ namespace HideFieldIcons::Markers
     // another type spelling than the headers we build with, so it does not link. Checked once at start (CheckNames).
     inline uint32_t NameIndex(const UObject* o) { return *reinterpret_cast<const uint32_t*>(reinterpret_cast<const uint8_t*>(o) + 0x18); }
     inline uint32_t NameNumber(const UObject* o) { return *reinterpret_cast<const uint32_t*>(reinterpret_cast<const uint8_t*>(o) + 0x1C); }
-    // The NiagaraComponent class must carry its name there; if not, nothing is matched this session
+    inline bool Layout(UClass* cls);
+    // The NiagaraComponent class must carry its name there and have the fields we use; if not, nothing is matched this session
     inline bool CheckNames()
     {
         UObject* cls = R::Find(L"/Script/Niagara.NiagaraComponent");
         const bool ok = cls && NameIndex(cls) == component_class_name.load() && NameNumber(cls) == 0;
         Log(std::string("name check: ") + (!cls ? "the NiagaraComponent class was not found" : ok ? "ok" : "the NiagaraComponent class's name is not where expected") +
             (ok ? "" : "; the icons stay as the game draws them"));
-        if (!ok) component_class_name = 0;   // OnConstructed keeps nothing from now on
-        active = ok;
-        return ok;
+        active = ok && Layout(static_cast<UClass*>(cls));
+        if (!active) component_class_name = 0;   // OnConstructed keeps nothing from now on
+        return active;
     }
 
     inline std::string Short(int system)
@@ -155,7 +156,6 @@ namespace HideFieldIcons::Markers
     inline UClass* component_class = nullptr;
     inline int asset_off = -1, hidden_container = -1;
     inline FBoolProperty* hidden_flag = nullptr;   // USceneComponent::bHiddenInGame
-    inline bool layout_failed = false;
     inline uint64_t found_total = 0, fixes = 0, reused = 0, same_frame = 0, later_frame = 0, from_dormant = 0, dormant_dropped = 0;
     inline uint64_t slot_reused = 0, game_on_shown = 0, game_off_shown = 0;
     inline uint64_t found_by_system[SystemCount]{}, fixes_by_system[SystemCount]{}, switched_by_system[SystemCount]{};
@@ -165,16 +165,16 @@ namespace HideFieldIcons::Markers
     // only the counts in the status line
     inline bool Say(uint64_t n, uint64_t always = 20, uint64_t in_debug = 300) { return n <= always || (debug && n <= in_debug); }
 
-    inline bool Layout(UObject* component)
+    // Read from the class itself. 1.0.0 took the class of the first component made since the start; if the game had freed
+    // that one and put an object of another class in its memory and object slot, the mod gave up for the session.
+    inline bool Layout(UClass* cls)
     {
-        if (component_class) return true;
-        if (layout_failed) return false;
-        UClass* cls = component->GetClassPrivate();
         const R::Field asset = R::ResolveSlow(cls, L"Asset");
         const R::Field flag = R::ResolveSlow(cls, L"bHiddenInGame");
-        UFunction* set = R::FindFunction(component, L"SetHiddenInGame");
+        UFunction* set = nullptr;
+        for (UFunction* f : cls->ForEachFunctionInChain())
+            if (f && f->GetName() == L"SetHiddenInGame") { set = f; break; }
         if (!asset.ok() || !asset.prop->IsA<FObjectProperty>() || !flag.ok() || !flag.prop->IsA<FBoolProperty>() || !set) {
-            layout_failed = true;
             Log(std::string("NiagaraComponent is not as expected (Asset ") + (asset.ok() ? "found" : "missing") + ", bHiddenInGame " +
                 (flag.ok() ? "found" : "missing") + ", SetHiddenInGame " + (set ? "found" : "missing") + "): the icons stay as the game draws them");
             return false;
@@ -261,11 +261,6 @@ namespace HideFieldIcons::Markers
         }
         if (inbox.empty()) return;
         if (!active) { inbox.clear(); return; }
-        if (!component_class) {
-            for (const Made& m : inbox)
-                if (UObject* c = m.ref.Get()) { Layout(c); break; }
-            if (!component_class) { inbox.clear(); return; }
-        }
         const double now = Clock();
         const uint64_t frame = frame_count.load(std::memory_order_relaxed);
         size_t done = 0;
@@ -284,6 +279,27 @@ namespace HideFieldIcons::Markers
             }
         }
         inbox.erase(inbox.begin(), inbox.begin() + std::ptrdiff_t(done));
+    }
+
+    // Once, when the mod starts: effect components made before UE4SS called us (it can take a while to start, and the
+    // game may be in the field by then). One pass over the game's objects, comparing each one's class.
+    inline void FindEarlier()
+    {
+        const double t = Clock();
+        size_t looked = 0, kept = 0;
+        const uint64_t frame = frame_count.load(std::memory_order_relaxed);
+        UObjectGlobals::ForEachUObject([&](UObject* o, int32, int32) {
+            ++looked;
+            if (o && o->GetClassPrivate() == component_class &&
+                !o->HasAnyFlags(static_cast<EObjectFlags>(RF_ClassDefaultObject | RF_ArchetypeObject | RF_BeginDestroyed | RF_FinishDestroyed))) {
+                inbox.push_back(Made{R::Ref(o), t, frame});   // one that also came through the hook is tracked once (Track)
+                ++kept;
+            }
+            return RC::LoopAction::Continue;
+        });
+        char buf[128];
+        std::snprintf(buf, sizeof(buf), "earlier effect components: %zu, of %zu objects, in %.1f ms", kept, looked, (Clock() - t) * 1000.0);
+        Log(buf);
     }
 
     // Once a frame: components still waiting for an Asset, and the tracked icons kept as we want them.

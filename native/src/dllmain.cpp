@@ -50,7 +50,7 @@ namespace HideFieldIcons
 {
     using namespace RC::Unreal;
 
-    constexpr const char* Version = "1.0.0";
+    constexpr const char* Version = "1.0.1";
     bool debug = false;
 
     // ---- Log (HideFieldIcons.log beside the mod; the first 2 MB of a session). Written from any thread. ----
@@ -118,10 +118,23 @@ namespace HideFieldIcons
         pending = s;
         settings_changed = true;
     }
+    // What has reached us since the start, so the log can say which part is missing when nothing happens
+    std::atomic<bool> saw_object{false}, saw_event{false}, saw_tick{false}, saw_safe_point{false}, has_started{false};
+    void SayIfNotStarted(int seconds)
+    {
+        if (has_started) return;
+        Log("NOT STARTED after " + std::to_string(seconds) + " s, the icons stay as the game draws them: " +
+            (!saw_event ? "UE4SS passes on none of the game's events (its ProcessEvent hook; is the UE4SS 1.005 fix installed over UE4SS?)"
+             : !saw_tick ? "events come, but no Blueprint tick or camera update (normal while the game is still loading)"
+             : !saw_safe_point ? "ticks come, but none on the thread the game thread check expects"
+                               : "the first frame was seen; see the lines above") +
+            (saw_object ? "" : "; UE4SS reports no new objects either"));
+    }
     void WatchSettings()
     {
         for (int n = 1; !stop; ++n) {
             std::this_thread::sleep_for(std::chrono::milliseconds(250));
+            if (n == 240 || n == 1200) SayIfNotStarted(n / 4);
             if (n % 8 == 0 && !stop) try { LoadSettings(false); } catch (...) {}
         }
     }
@@ -208,6 +221,8 @@ namespace HideFieldIcons
                     started = true;
                     if (Markers::CheckNames()) {
                         Input::LookUp();
+                        Markers::FindEarlier();
+                        has_started = true;
                         Log(std::string("started: the icons are ") + (Markers::hidden ? "hidden" : "shown") + "; the toggle switches them");
                     } else {
                         std::lock_guard g(Markers::made_mu);
@@ -259,7 +274,7 @@ namespace HideFieldIcons
         Mod()
         {
             ModName = STR("HideFieldIcons");
-            ModVersion = STR("1.0.0");
+            ModVersion = STR("1.0.1");
             ModAuthors = STR("CaitGPT");
             ModDescription = STR("Hide Field Icons: hides the field action icons until a press shows them");
             wchar_t path[MAX_PATH]{};
@@ -270,6 +285,12 @@ namespace HideFieldIcons
             mod_dir = std::filesystem::path(path).parent_path().parent_path();   // ...\HideFieldIcons\dlls\main.dll
             std::error_code ec;
             debug = std::filesystem::exists(mod_dir / "debug.txt", ec);
+            SYSTEMTIME t;
+            GetSystemTime(&t);
+            char day[16];
+            std::snprintf(day, sizeof(day), "%04d-%02d-%02d", t.wYear, t.wMonth, t.wDay);
+            // Before UE4SS has found its way into the game: if this is the last line, UE4SS did not finish starting
+            Log(std::string("loaded: Hide Field Icons ") + Version + ", " + day + "; waiting for UE4SS to start (its own log is UE4SS.log)");
         }
         ~Mod() override
         {
@@ -292,15 +313,19 @@ namespace HideFieldIcons
             Log("names: ReceiveTick " + std::to_string(receive_tick) + ", BlueprintModifyCamera " + std::to_string(modify_camera) +
                 ", NiagaraComponent " + std::to_string(Markers::component_class_name.load()) + ", FieldActionMarker_01 " + std::to_string(Markers::system_index[0]));
             Hook::RegisterStaticConstructObjectPostCallback([](const FStaticConstructObjectParameters&, UObject* made) -> UObject* {
+                if (!saw_object.load(std::memory_order_relaxed)) saw_object = true;
                 try { Markers::OnConstructed(made); } catch (...) {}
                 return made;
             });
             Hook::RegisterProcessEventPreCallback([](UObject* context, UFunction* function, void*) {
                 if (!function) return;
+                if (!saw_event.load(std::memory_order_relaxed)) saw_event = true;
                 // UObjectBase::NamePrivate's comparison index at +0x18 (UE 4.26 layout; as Junon Colosseum and Weather read it)
                 const uint32_t n = *reinterpret_cast<const uint32_t*>(reinterpret_cast<uintptr_t>(function) + 0x18);
                 if (n == 0 || (n != receive_tick && n != modify_camera)) return;
+                if (!saw_tick.load(std::memory_order_relaxed)) saw_tick = true;
                 if (!GameThread::On()) return;
+                if (!saw_safe_point.load(std::memory_order_relaxed)) saw_safe_point = true;
                 AtSafePoint(context, n == modify_camera);
             });
             watcher = std::thread(WatchSettings);
