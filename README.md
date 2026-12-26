@@ -49,12 +49,25 @@ minigame.
 
 Video, 59 seconds: [how to install it](https://www.youtube.com/shorts/m9UaqMiYCWw).
 
-Needs [RE-UE4SS FF7R](https://www.nexusmods.com/finalfantasy7rebirth/mods/267) and, on game version 1.005, our
-[UE4SS fix](https://www.nexusmods.com/finalfantasy7rebirth/mods/2521).
+Needs [RE-UE4SS FF7R](https://www.nexusmods.com/finalfantasy7rebirth/mods/267), which is UE4SS 3.0.1 (its page numbers the
+download 1.0.2), and, on game version 1.005, our [UE4SS fix](https://www.nexusmods.com/finalfantasy7rebirth/mods/2521). The
+mod cannot load on UE4SS 4.0.
 
-Extract the zip into the game folder (`FINAL FANTASY VII REBIRTH\`, the one that contains `End`). The mod is in
-`End\Binaries\Win64\ue4ss\Mods\HideFieldIcons\`, with an `enabled.txt`, so `mods.txt` needs no line; its settings are in
-`End\Mods\HideFieldIcons\`. To uninstall, delete both folders.
+The game folder is `FINAL FANTASY VII REBIRTH\`, the one that contains `End`.
+
+1. Close the game.
+2. If you don't have UE4SS yet, extract RE-UE4SS FF7R into `End\Binaries\Win64\`. Its `dwmapi.dll` and `ue4ss` folder must
+   be next to `ff7rebirth_.exe`.
+3. On game version 1.005, extract our UE4SS fix into the game folder and let it replace files.
+4. Extract this mod's zip into the game folder. It adds two folders, each inside a folder called `Mods`. Both are needed:
+   the mod in `End\Binaries\Win64\ue4ss\Mods\HideFieldIcons\`, with an `enabled.txt`, so `mods.txt` needs no line, and its
+   settings in `End\Mods\HideFieldIcons\`.
+
+To uninstall, delete both `HideFieldIcons` folders.
+
+If nothing happens, open `End\Binaries\Win64\ue4ss\UE4SS.log` after loading a save. A first line with `v4` means the wrong
+UE4SS; no mention of `HideFieldIcons` means the mod is in the wrong folder. Otherwise please send us that log with
+`HideFieldIcons.log` from the mod's folder.
 
 ## Compatibility
 
