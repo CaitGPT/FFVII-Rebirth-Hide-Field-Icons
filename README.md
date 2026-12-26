@@ -86,7 +86,7 @@ Needs Visual Studio 2022's C++ build tools, CMake and the pinned UE4SS 3.0.1 sou
 
 ```powershell
 .\native\Build.ps1
-python -I tools\make_release.py 1.0.0
+python -I tools\make_release.py 1.0.1
 ```
 
 `tools/check_patterns.py` checks the mod's code pattern against game executables without running them.

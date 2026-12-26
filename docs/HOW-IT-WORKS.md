@@ -47,7 +47,8 @@ The mod is a UE4SS C++ mod (`native/src`).
 
 1. **Finding each icon as it is made.** UE4SS calls the mod for every object the game constructs, on whichever thread
    constructs it. The mod keeps only Niagara effect components: one comparison of the class's name, then a short
-   locked append (`markers.hpp`, `OnConstructed`). It never searches the game's objects for icons.
+   locked append (`markers.hpp`, `OnConstructed`). Since 1.0.1 it also goes through the game's objects once, when it
+   starts, for icons made before that (14.6 ms for 110,000 objects, before the title screen).
 2. **Matching it on the game thread.** At the next safe point the mod reads each new component's `Asset` and compares
    the asset's name with the ten. A component that has no effect yet is looked at again each frame for two seconds,
    then a few at a time while it lives. A component still being loaded is left until it is done.
@@ -158,6 +159,9 @@ Epic copy. The pad was the harness's virtual Xbox pad.
 - The game never hid or showed a tracked icon itself.
 - **Cost:** a minute at a Junon tower with the mod and a minute without it both ran at 30 fps with no game-thread stalls
   over 50 ms (an earlier build); 45 seconds with the finished build did too.
+- **1.0.1** (2026-12-26, Steam): the start, the hiding, and the toggle by key and pad, at one ladder, beside Final Foliage
+  1.1 and our UE4SS fix 1.2.0, with the mod in `mods.txt` as well as `enabled.txt`. 1.0.0 passed the same test. Not run
+  on Epic. The start-up fault 1.0.1 fixes was found by reading the code; we have not seen it happen.
 
 Not tested: doors, arcs and turning arrows (`_04`, `Parkour_01`, `Roll_01` and `_02`), which we did not come across;
 Queen's Blood and the other minigames; a PlayStation pad without Steam Input; reLink on the Epic copy.
